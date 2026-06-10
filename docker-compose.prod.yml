@@ -1,0 +1,42 @@
+# Production deployment behind the host's nginx-reverse-proxy (host network).
+# HTTP/MQTT bound to 127.0.0.1 (nginx proxies them); WebRTC media is public.
+#   https://speaker.vnstech.xyz/         -> web speaker
+#   https://speaker.vnstech.xyz/admin    -> console
+#   wss://speaker.vnstech.xyz/mqtt       -> mosquitto 9001
+services:
+  mqtt:
+    image: eclipse-mosquitto:2
+    container_name: realtimespeaker-mqtt
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1883:1883"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
+  sfu:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: realtimespeaker-sfu
+    restart: unless-stopped
+    depends_on:
+      - mqtt
+    ports:
+      - "127.0.0.1:3010:3000"             # HTTP (nginx -> here)
+      - "40000-40100:40000-40100/udp"     # WebRTC media (public)
+      - "40000-40100:40000-40100/tcp"
+    environment:
+      PORT: 3000
+      LISTEN_IP: 0.0.0.0
+      ANNOUNCED_IPS: 103.56.161.160        # public IP announced to WebRTC clients
+      DETECT_PUBLIC_IP: "false"
+      ANNOUNCE_LOCAL_INTERFACES: "false"
+      RTC_MIN_PORT: 40000
+      RTC_MAX_PORT: 40100
+      MEDIASOUP_WORKERS: 1
+      MEDIASOUP_LOG_LEVEL: warn
+      MQTT_URL: mqtt://mqtt:1883
+      MQTT_WS_PUBLIC_URL: wss://speaker.vnstech.xyz/mqtt
+    volumes:
+      - ./apps:/app/apps:ro

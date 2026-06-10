@@ -1,0 +1,45 @@
+services:
+  mqtt:
+    image: eclipse-mosquitto:2
+    container_name: realtimespeaker-mqtt
+    restart: unless-stopped
+    ports:
+      - "1883:1883"     # MQTT over TCP
+      - "9001:9001"     # MQTT over WebSocket (browsers)
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
+  sfu:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: realtimespeaker-sfu
+    restart: unless-stopped
+    depends_on:
+      - mqtt
+    ports:
+      - "3000:3000"                       # HTTP + static test client
+      - "40000-40200:40000-40200/udp"     # WebRTC media (UDP — primary path)
+      - "40000-40200:40000-40200/tcp"     # WebRTC media (TCP fallback)
+    environment:
+      PORT: 3000
+      LISTEN_IP: 0.0.0.0
+      # ICE candidates announced to clients (comma-separated). Auto-filled by
+      # start.sh with the host LAN IP(s); the SFU appends the public IP at
+      # startup. Add tunnel/extra candidates via ANNOUNCED_IPS_EXTRA in .env.
+      ANNOUNCED_IPS: ${ANNOUNCED_IPS:-}
+      DETECT_PUBLIC_IP: ${DETECT_PUBLIC_IP:-true}
+      ANNOUNCE_LOCAL_INTERFACES: ${ANNOUNCE_LOCAL_INTERFACES:-false}
+      RTC_MIN_PORT: 40000
+      RTC_MAX_PORT: 40200
+      MEDIASOUP_WORKERS: 1
+      MEDIASOUP_LOG_LEVEL: warn
+      # SFU connects to the broker over the internal docker network.
+      MQTT_URL: mqtt://mqtt:1883
+      # Optional: broker WS URL handed to browsers. Leave unset and the client
+      # falls back to ws://<page-host>:9001. Set for LAN/prod, e.g.:
+      #   MQTT_WS_PUBLIC_URL: ws://192.168.1.20:9001
+      MQTT_WS_PUBLIC_URL: ${MQTT_WS_PUBLIC_URL:-}
+    volumes:
+      # Live-edit the admin/web clients without rebuilding the image.
+      - ./apps:/app/apps:ro

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RealTimeSpeaker · Low-latency Audio Broadcast</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0b0f17; color: #e6edf3;
+    }
+    .card {
+      width: min(560px, 94vw); padding: 32px;
+      background: #131a26; border: 1px solid #1f2937; border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.4);
+    }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    p.sub { margin: 0 0 24px; color: #8b98a9; font-size: 14px; }
+    .row { display: flex; gap: 12px; margin-bottom: 16px; }
+    button {
+      flex: 1; padding: 14px; border: 0; border-radius: 10px; cursor: pointer;
+      font-size: 15px; font-weight: 600; transition: opacity .15s;
+    }
+    button:disabled { opacity: .4; cursor: not-allowed; }
+    .live { background: #ef4444; color: #fff; }
+    .listen { background: #22c55e; color: #07210f; }
+    .stop { background: #374151; color: #e6edf3; }
+    .status {
+      margin-top: 8px; padding: 12px; border-radius: 10px; background: #0b1018;
+      font-size: 13px; min-height: 20px; border: 1px solid #1f2937;
+    }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #6b7280; margin-right: 8px; }
+    .dot.on { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .dot.rec { background: #ef4444; box-shadow: 0 0 8px #ef4444; animation: pulse 1s infinite; }
+    @keyframes pulse { 50% { opacity: .3; } }
+
+    .viz { margin-top: 18px; }
+    .viz h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #8b98a9; margin: 0 0 6px; }
+    canvas { width: 100%; display: block; border-radius: 10px; border: 1px solid #1f2937; background: #0b1018; }
+
+    .lat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 18px; }
+    .lat div { background: #0b1018; border: 1px solid #1f2937; border-radius: 10px; padding: 10px; text-align: center; }
+    .lat .k { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #8b98a9; }
+    .lat .v { font-size: 17px; font-weight: 700; margin-top: 4px; color: #7dd3fc; }
+    code { color: #7dd3fc; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🎙️ RealTimeSpeaker</h1>
+    <p class="sub">Ultra-low-latency audio broadcast · mediasoup SFU · MQTT signaling</p>
+
+    <div class="row">
+      <button id="goLive" class="live">Phát (Broadcaster)</button>
+      <button id="listen" class="listen">Nghe (Listener)</button>
+    </div>
+    <div class="row">
+      <button id="stop" class="stop" disabled>Dừng</button>
+    </div>
+
+    <div class="status"><span id="dot" class="dot"></span><span id="msg">Sẵn sàng.</span></div>
+
+    <div class="viz">
+      <h2>Sóng âm (client · thời gian thực)</h2>
+      <canvas id="wave" width="540" height="120"></canvas>
+    </div>
+    <div class="viz">
+      <h2>Mức tín hiệu tại server (dBov · AudioLevelObserver)</h2>
+      <canvas id="srv" width="540" height="70"></canvas>
+    </div>
+
+    <div class="lat">
+      <div><div class="k">Signaling RTT</div><div class="v" id="lat-signal">—</div></div>
+      <div><div class="k">Net RTT (ICE)</div><div class="v" id="lat-net">—</div></div>
+      <div><div class="k">Jitter buffer</div><div class="v" id="lat-jb">—</div></div>
+      <div><div class="k">Ước tính trễ audio</div><div class="v" id="lat-est">—</div></div>
+    </div>
+  </div>
+
+  <script type="module" src="./client.js"></script>
+</body>
+</html>

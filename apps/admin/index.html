@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RealTimeSpeaker · Console điều khiển</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 24px; display: grid; place-items: start center;
+      font-family: system-ui, -apple-system, sans-serif; background: #0b0f17; color: #e6edf3;
+    }
+    .wrap { width: min(900px, 96vw); display: grid; gap: 18px; grid-template-columns: 1fr 1fr; }
+    .card { background: #131a26; border: 1px solid #1f2937; border-radius: 16px; padding: 22px; }
+    .card.full { grid-column: 1 / -1; }
+    h1 { font-size: 20px; margin: 0; }
+    h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #8b98a9; margin: 0 0 12px; }
+    .sub { color: #8b98a9; font-size: 13px; margin: 4px 0 0; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    button {
+      padding: 11px 16px; border: 0; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 600;
+      background: #243044; color: #e6edf3; transition: opacity .15s;
+    }
+    button:disabled { opacity: .4; cursor: not-allowed; }
+    button.active { background: #2563eb; color: #fff; }
+    button.go { background: #ef4444; color: #fff; }
+    button.stop { background: #374151; }
+    .seg { display: inline-flex; background: #0b1018; border: 1px solid #1f2937; border-radius: 10px; padding: 3px; }
+    .seg button { background: transparent; padding: 8px 14px; }
+    .seg button.active { background: #2563eb; }
+    canvas { width: 100%; display: block; border-radius: 10px; border: 1px solid #1f2937; background: #0b1018; }
+    .lat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+    .lat div { background: #0b1018; border: 1px solid #1f2937; border-radius: 10px; padding: 10px; text-align: center; }
+    .lat .k { font-size: 10px; text-transform: uppercase; color: #8b98a9; }
+    .lat .v { font-size: 16px; font-weight: 700; margin-top: 4px; color: #7dd3fc; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid #1f2937; }
+    th { color: #8b98a9; font-size: 11px; text-transform: uppercase; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #6b7280; margin-right: 6px; }
+    .dot.on { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .pill { font-size: 11px; padding: 2px 8px; border-radius: 20px; background: #1f2937; color: #9fb0c3; }
+    .pill.web { background: #1e3a5f; color: #93c5fd; }
+    .pill.embedded { background: #3f2d1e; color: #fcd9a8; }
+    .pill.playing { background: #14532d; color: #86efac; }
+    .lvl { height: 6px; border-radius: 3px; background: #1f2937; overflow: hidden; width: 80px; }
+    .lvl > i { display: block; height: 100%; background: linear-gradient(90deg,#38bdf8,#eab308,#ef4444); }
+    .status { font-size: 13px; color: #8b98a9; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card full row" style="justify-content: space-between;">
+      <div>
+        <h1>🎛️ Console điều khiển</h1>
+        <p class="sub">RealTimeSpeaker · phát broadcast theo nhóm loa</p>
+      </div>
+      <div class="row">
+        <span id="dot" class="dot"></span><span id="conn" class="status" style="margin:0">Đang kết nối…</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Nguồn phát</h2>
+      <div class="row">
+        <button id="srcMic" class="active">🎤 Mic</button>
+        <button id="srcSys">🖥️ Âm thanh hệ thống</button>
+      </div>
+      <div class="row" style="margin-top: 14px;">
+        <button id="go" class="go">● Phát</button>
+        <button id="stop" class="stop" disabled>■ Dừng</button>
+      </div>
+      <div class="row" style="margin-top: 14px; align-items: center;">
+        <span style="font-size: 13px; color: #8b98a9; white-space: nowrap;">🔊 Âm lượng</span>
+        <input id="vol" type="range" min="0" max="200" value="100" style="flex: 1;">
+        <span id="volVal" style="font-size: 13px; min-width: 44px; text-align: right;">100%</span>
+      </div>
+      <div class="status" id="srcStatus">Chưa phát.</div>
+    </div>
+
+    <div class="card">
+      <h2>Đích phát</h2>
+      <div class="seg" id="modeSeg">
+        <button id="modeAll" class="active">Tất cả loa</button>
+        <button id="modeSel">Chọn loa</button>
+      </div>
+      <div class="status" id="tgtStatus">Đang phát tới: tất cả loa online.</div>
+    </div>
+
+    <div class="card full">
+      <h2>Danh sách loa</h2>
+      <table>
+        <thead><tr><th id="thSel" style="width:34px"></th><th>Tên</th><th>Loại</th><th>Trạng thái</th><th>Mức âm</th></tr></thead>
+        <tbody id="speakers"><tr><td colspan="5" class="status">Chưa có loa nào.</td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Sóng âm nguồn (client)</h2>
+      <canvas id="wave" width="420" height="110"></canvas>
+    </div>
+    <div class="card">
+      <h2>Mức tại server (dBov)</h2>
+      <canvas id="srv" width="420" height="110"></canvas>
+    </div>
+
+    <div class="card full">
+      <h2>Độ trễ</h2>
+      <div class="lat">
+        <div><div class="k">Signaling RTT</div><div class="v" id="lat-signal">—</div></div>
+        <div><div class="k">Net RTT (ICE)</div><div class="v" id="lat-net">—</div></div>
+        <div><div class="k">Jitter buffer</div><div class="v" id="lat-jb">—</div></div>
+        <div><div class="k">Nguồn</div><div class="v" id="lat-src">—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
